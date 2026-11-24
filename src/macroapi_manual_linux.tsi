@@ -2541,12 +2541,12 @@ article id=99 dt=Text ctime=3730114449 mtime=3968087751 nm=Demo example
 #_PanelModule(mod)
 #_```
 
-article id=100 dt=Text ctime=3732331676 mtime=3770399831 nm=AddExitHandler
+article id=100 dt=Text ctime=3732331676 mtime=4004456726 nm=AddExitHandler
 #_mf.AddExitHandler (handler [, ...])
 #_
 #_**Parameters:**
 #_  handler:  function
-#_  ...    :  arbitrary number of sdditional values
+#_  ...    :  arbitrary number of additional values
 #_
 #_**Returns:**
 #_  values passed in ... (if any)

@@ -46,7 +46,6 @@ node lv=1 id=151 art=151 nm=Other functions
 node lv=2 id=150 art=150 nm=export.OnError
 node lv=1 id=486 art=486 nm=C-functions
 node lv=2 id=467 art=467 nm=GetGlobalInfoW
-node lv=2 id=103 art=103 nm=GetMinFarVersionW
 node lv=2 id=319 art=319 nm=ProcessSynchroEventW
 node lv=2 id=118 art=118 nm=SetStartupInfoW
 node lv=0 id=131 art=131 nm=LuaFAR Far libraries
@@ -389,6 +388,8 @@ node lv=2 id=513 art=512 nm=far.Host.SetDirectory
 node lv=1 id=83 art=83 nm=Other functions
 node lv=2 id=185 art=185 nm=far.CPluginStartupInfo
 node lv=2 id=784 art=734 nm=far.GetErrorMode
+node lv=2 id=810 art=758 nm=far.GetScreenCell
+node lv=2 id=811 art=759 nm=far.GetScreenRect
 node lv=2 id=461 art=461 nm=far.InputRecordToName
 node lv=2 id=280 art=280 nm=far.MakeMenuItems
 node lv=2 id=68 art=68 nm=far.PluginStartupInfo
@@ -554,6 +555,8 @@ node lv=2 id=569 art=526 nm=far.GetFileGroup
 node lv=2 id=519 art=517 nm=far.GetMyHome
 node lv=2 id=563 art=561 nm=far.GetPluginGlobalInfo
 node lv=2 id=476 art=476 nm=far.GetPluginId
+node lv=2 id=815 art=758 nm=far.GetScreenCell
+node lv=2 id=816 art=759 nm=far.GetScreenRect
 node lv=2 id=517 art=515 nm=far.InMyCache
 node lv=2 id=516 art=514 nm=far.InMyConfig
 node lv=2 id=518 art=516 nm=far.InMyTemp
@@ -2160,10 +2163,6 @@ article id=102 dt=Text ctime=0 mtime=3907325790 nm=export.GetFindData
 #_
 #_@@@
 #_[tPluginPanelItem]: 85.html
-#_
-
-article id=103 dt=Text ctime=0 mtime=3866133117 nm=GetMinFarVersionW
-#_int GetMinFarVersionW()
 #_
 
 article id=104 dt=Text ctime=0 mtime=3985265799 nm=export.GetOpenPanelInfo
@@ -7889,15 +7888,15 @@ article id=537 dt=Text ctime=3892829915 mtime=4002000029 nm=ACTL_GETFARRECT
 #_             Left, Top, Right, Bottom: integers
 #_
 
-article id=538 dt=Text ctime=3892829915 mtime=3994648243 nm=ACTL_GETFARMANAGERVERSION
+article id=538 dt=Text ctime=3892829915 mtime=4004182101 nm=ACTL_GETFARMANAGERVERSION
 #_Result = far.AdvControl (ACTL_GETFARMANAGERVERSION, Param)
 #_
 #_**Parameters:**
 #_  Param:   boolean (optional)
 #_
 #_**Returns:**
-#_  Result:  string (e.g. "2.7.0.0.0"), if Param==false;
-#_           5 numbers (e.g. 2,7,0,0,0), if Param==true;
+#_  Result:  string (e.g. "2.9.0.0"), if Param==false;
+#_           4 numbers (e.g. 2,9,0,0), if Param==true;
 #_
 
 article id=539 dt=Text ctime=3892829915 mtime=4002000034 nm=ACTL_GETINTERFACESETTINGS
@@ -8141,7 +8140,7 @@ article id=562 dt=Text ctime=3896535740 mtime=3896536081 nm=far.WriteConsole
 #_@@@
 #_
 
-article id=563 dt=Text ctime=3899430803 mtime=3986383224 nm=win.ExpandEnv
+article id=563 dt=Text ctime=3899430803 mtime=4004688708 nm=win.ExpandEnv
 #_result = win.ExpandEnv (str [, remove])
 #_
 #_**Parameters:**
@@ -8152,20 +8151,23 @@ article id=563 dt=Text ctime=3899430803 mtime=3986383224 nm=win.ExpandEnv
 #_  result:  string
 #_
 #_**Description:**
-#_  Replaces *~* at the beginning of *str* by home directory path.
+#_  Replaces *~* at the beginning of *str* (when *str* is "~" or starts with "~/")
+#_  by the home directory path.
 #_
-#_  Replaces all occurrences of *${var}* in *str* with the current value
-#_  of environment variable *var* and returns the resulting string.
+#_  Replaces all occurrences of *${var}* and *$var* in *str* with the current
+#_  value of environment variable *var* and returns the resulting string.
 #_
-#_  *var* may be any string not containing character *}*
+#_  In *${var}*, *var* may be any string not containing characters *}* or *$*.
+#_  In *$var*, *var* must consist of ASCII letters, digits, and underscores,
+#_  and must not start with a digit.
 #_
-#_  If an environment variable *var* does not exist then *${var}*
+#_  If an environment variable *var* does not exist then *${var}* (or *$var*)
 #_  is either left intact or removed (when *remove* is true).
 #_
 #_**Example:**
 #_  win.ExpandEnv("-${HOME}-${SHELL}-") --> -/home/shmuel-/bin/bash-
+#_  win.ExpandEnv("-$HOME-$SHELL-")     --> -/home/shmuel-/bin/bash-
 #_
-#_@@@
 #_
 
 article id=564 dt=Text ctime=3901029765 mtime=3901029939 nm=far.GetDlgItem
@@ -11703,7 +11705,7 @@ article id=756 dt=Text ctime=4001998975 mtime=4002000018 nm=ACTL_GETFARHWND
 #_@@@
 #_
 
-article id=757 dt=Text ctime=4002291558 mtime=4002292978 nm=win.SetUtf8Conversion
+article id=757 dt=Text ctime=4002291558 mtime=4002643728 nm=win.SetUtf8Conversion
 #_<markdown>
 #_
 #_`oldflags = win.SetUtf8Conversion([newflags])`
@@ -11722,8 +11724,83 @@ article id=757 dt=Text ctime=4002291558 mtime=4002292978 nm=win.SetUtf8Conversio
 #_
 #_- **Bit 0** controls UTF-8-to-UTF-32 conversion.
 #_- **Bit 1** controls UTF-32-to-UTF-8 conversion.
-#_- An unset bit selects the far2m function; a set bit selects the luafar function.
+#_- An unset bit selects the luafar function; a set bit selects the far2m function.
 #_
 #_If `newflags` is omitted, the current settings are left unchanged.
+#_
+
+article id=758 dt=Text ctime=4004431608 mtime=4004432332 nm=far.GetScreenCell
+#_<markdown>
+#_
+#_```
+#_char, attr = far.GetScreenCell (x, y)
+#_```
+#_
+#_### Parameters:
+#_* `x`: integer (1-based column coordinate)
+#_* `y`: integer (1-based row coordinate)
+#_
+#_### Returns:
+#_* `char`: string (UTF-8 character at `(x, y)`), or `nil` if the coordinates are out of bounds
+#_* `attr`: number or `bit64` (cell color attributes; not returned when `char` is `nil`)
+#_
+#_### Description:
+#_Reads the character and color attributes of a single cell from the console screen at 1-based coordinates `(x, y)`.
+#_
+#_Before reading, pending changes in Far's internal screen buffer are flushed so the returned values reflect the current visual state of the screen. If the cell holds a composite character (a base character combined with diacritical or combining marks), the complete UTF-8 sequence is returned.
+#_
+#_Standard 16-color attributes are returned as a Lua number; TrueColor attributes (which use the upper bits of the 64-bit attribute field) are returned as a `bit64` userdata.
+#_
+#_### Far / WinPort API used:
+#_`Text`, `WINPORT(ReadConsoleOutput)`, `WINPORT(CompositeCharLookup)`
+#_
+#_### Example:
+#_```
+#_local ch, attr = far.GetScreenCell(1, 1)
+#_if ch then
+#_  far.Message(("Char: %s, Attr: %s"):format(ch, tostring(attr)))
+#_end
+#_```
+#_
+
+article id=759 dt=Text ctime=4004431629 mtime=4004432488 nm=far.GetScreenRect
+#_<markdown>
+#_
+#_```
+#_rows, attrs = far.GetScreenRect (x1, y1, x2, y2)
+#_```
+#_
+#_### Parameters:
+#_* `x1`: integer (1-based left column coordinate)
+#_* `y1`: integer (1-based top row coordinate)
+#_* `x2`: integer (1-based right column coordinate)
+#_* `y2`: integer (1-based bottom row coordinate)
+#_
+#_### Returns:
+#_* `rows`: table (1-based array of UTF-8 strings, one per row), or `nil` if the coordinates are invalid or out of bounds
+#_* `attrs`: table (1-based flat array of cell color attributes in row-major order; not returned when `rows` is `nil`)
+#_
+#_### Description:
+#_Reads a rectangular region of the console screen bounded by the inclusive 1-based coordinates `(x1, y1)` and `(x2, y2)` in a single pass.
+#_
+#_Before reading, pending changes in Far's internal screen buffer are flushed. If `(x2, y2)` extends beyond the right or bottom edge of the console screen, the rectangle is clipped to the actual screen dimensions; `#rows` equals the clipped height `h`, and `attrs` contains `w * h` elements where `w` is the clipped width in screen columns.
+#_
+#_Each element of `rows` is the UTF-8 text of that row (expanding any composite characters). Note that if a row contains composite characters or wide characters, its byte or UTF-8 character count may differ from the column width `w`.
+#_
+#_Each element of `attrs` corresponds to one screen column in row-major order (`(r - 1) * w + c` for row `r` and column `c`) and is returned as a Lua number for 16-color attributes or a `bit64` userdata for TrueColor attributes.
+#_
+#_### Far / WinPort API used:
+#_`Text`, `WINPORT(ReadConsoleOutput)`, `WINPORT(CompositeCharLookup)`
+#_
+#_### Example:
+#_```
+#_local rows, attrs = far.GetScreenRect(1, 1, 80, 25)
+#_if rows then
+#_  -- Inspect text of the top row and attribute at row 2, column 5
+#_  local top_line = rows[1]
+#_  local width = #attrs / #rows
+#_  local cell_attr = attrs[1 * width + 5]
+#_end
+#_```
 #_
 
