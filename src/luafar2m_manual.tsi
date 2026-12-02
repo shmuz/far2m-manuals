@@ -5407,7 +5407,7 @@ article id=341 dt=Text ctime=3481108972 mtime=3481109785 nm=LF_Gsub
 #_
 #_
 
-article id=346 dt=Text ctime=3482124061 mtime=3911307022 nm=far.Timer
+article id=346 dt=Text ctime=3482124061 mtime=4005200139 nm=far.Timer
 #_timer = far.Timer (interval, handler [, ...])
 #_
 #_**Parameters:**
@@ -5439,9 +5439,6 @@ article id=346 dt=Text ctime=3482124061 mtime=3911307022 nm=far.Timer
 #_
 #_  3. This function requires that the plugin DLL has
 #_     *ProcessSynchroEventW* exported.
-#_
-#_  4. This function is currently unavailable for FreeBSD-like
-#_     operating systems.
 #_
 #_**Far API used:**
 #_  AdvControl (ACTL_SYNCHRO), ProcessSynchroEventW.
@@ -5504,7 +5501,7 @@ article id=355 dt=Text ctime=3482328881 mtime=3482328881 nm=Methods
 
 article id=356 dt=Text ctime=3482328885 mtime=3482328885 nm=Events
 
-article id=357 dt=Text ctime=3482328964 mtime=3482491377 nm=Close
+article id=357 dt=Text ctime=3482328964 mtime=4005237053 nm=Close
 #_timer:Close ()
 #_
 #_**Parameters:**
@@ -5517,8 +5514,9 @@ article id=357 dt=Text ctime=3482328964 mtime=3482491377 nm=Close
 #_  Closes the timer.
 #_
 #_**Note:**
-#_  A timer object is garbage-collected only when its lua_State closes,
-#_  thus it is the application's responsibility to call the *Close*
+#_  An unclosed timer object is kept referenced internally
+#_  and will not be garbage-collected until its lua_State closes;
+#_  thus it is the application's responsibility to call the Close
 #_  method when the timer is not needed anymore.
 #_
 #_@@@
