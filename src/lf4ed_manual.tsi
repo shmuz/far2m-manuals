@@ -128,6 +128,7 @@ article id=13 dt=Text ctime=0 mtime=3860309876 nm=AddToMenu
 #_
 #_To assign a hot key to a built-in utility, supply `text` as `nil`
 #_and specify the number of the built-in utility via `handler`:
+#_
 #_      AddToMenu ("e", nil, "Ctrl+1", 1)
 #_
 
@@ -405,26 +406,26 @@ article id=57 dt=Text ctime=0 mtime=3939744194 nm=AddCommand
 article id=59 dt=Text ctime=0 mtime=3862201278 nm=Command line and macro calls
 #_<markdown>
 #_
-#_###Syntax
+#_### Syntax
 #_      lfe: [<options>] <command>|-r<filename> [<arguments>]
 #_
-#_####Options
+#_#### Options
 #_      -a          asynchronous execution
 #_      -e <str>    execute string <str>
 #_      -l <lib>    load library <lib>
 #_
-#_####Command
+#_#### Command
 #_Any command added via [`AddCommand`](57.html) function in
 #_*_usermenu.lua*.
 #_
-#_####Filename
+#_#### Filename
 #_Name of a Lua script file. It can be either absolute, or relative
 #_to the current directory.
 #_
-#_####Example of command line call
+#_#### Example of command line call
 #_      lfe: calc 2+2
 #_
-#_####Example of macro call
+#_#### Example of macro call
 #_      Plugin.Call(0x6F332978, "-a calc 2+2")
 #_
 
@@ -449,12 +450,14 @@ article id=73 dt=Text ctime=3491725586 mtime=3900954803 nm=Input data of install
 article id=78 dt=Text ctime=3851458231 mtime=3857977179 nm=Another syntax
 #_<markdown>
 #_
-#_###Syntax
+#_### Syntax
 #_      lfe: = <expression_list>
 #_
 #_This syntax allows to display an expression list, e.g.
+#_
 #_      lfe: = 5, 6+44, "apple"
 #_is equivalent to
+#_
 #_      far.Show(5, 6+44, "apple")
 #_
 
