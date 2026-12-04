@@ -1,17 +1,18 @@
 #!/usr/bin/env python3
-"""
+r"""
 TP2HH: Convert TreeSpice v4.0 (.tsi) files to HTML Help (.hhp/.hhc/.html) projects.
 
-Pure-Python replacement for tp2hh_new.lua + tsi4.lua + cmark_gfm.dll + rex_pcre + lxsh.
+Pure-Python replacement for tp2hh_new.lua + tsi4.lua + cmark_gfm/discount + rex_pcre + lxsh.
 Uses vendored Mistune (./vendor/mistune) for GitHub Flavored Markdown and a built-in
 lightweight Earendel-themed syntax highlighter for Lua and Python code blocks.
 
 Usage:
-    python tp2hh.py <datafile.tsi> <language> <template|-> <codepage> <outdir>
+    python tp2hh.py <datafile.tsi> <language> <template|-> <codepage> [outdir]
 """
 
 import os
 import re
+import shutil
 import sys
 import urllib.parse
 from dataclasses import dataclass
@@ -28,7 +29,7 @@ except ImportError as exc:
     raise SystemExit(
         "ERROR: 'mistune' package not found.\n"
         f"Install it into the local vendor folder with:\n"
-        f"    pip install --target \"{_VENDOR_DIR}\" mistune\n"
+        f'    pip install --target "{_VENDOR_DIR}" mistune\n'
     ) from exc
 
 
@@ -55,12 +56,12 @@ def resolve_codepage_encoding(codepage: str) -> str:
 # --- Built-in Lightweight Syntax Highlighters (Earendel Palette) --------------
 
 _STYLES = {
-    "comment":  "color: #558817; font-style: italic;",
-    "keyword":  "color: #2239a8; font-weight: bold;",
-    "constant": "color: #a8660d;",
-    "number":   "color: #a8660d;",
-    "string":   "color: #a31515;",
-    "builtin":  "color: #006677;",
+    "comment":   "color: #558817; font-style: italic;",
+    "keyword":   "color: #2239a8; font-weight: bold;",
+    "constant":  "color: #a8660d;",
+    "number":    "color: #a8660d;",
+    "string":    "color: #a31515;",
+    "builtin":   "color: #006677;",
     "decorator": "color: #795e26;",
 }
 
@@ -108,12 +109,14 @@ _PY_BUILTINS = frozenset({
 
 _RE_LUA_NUM = re.compile(
     r"0[xX][0-9a-fA-F]+(?:\.[0-9a-fA-F]*)?(?:[pP][+-]?\d+)?"
-    r"|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?"
+    r"|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?",
+    re.ASCII,
 )
-_RE_IDENT = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_RE_IDENT = re.compile(r"[^\W\d]\w*")
 _RE_PY_NUM = re.compile(
     r"0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+"
-    r"|(?:\d[\d_]*\.(?:\d[\d_]*)?|\.\d[\d_]*|\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?[jJ]?"
+    r"|(?:\d[\d_]*\.(?:\d[\d_]*)?|\.\d[\d_]*|\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?[jJ]?",
+    re.ASCII,
 )
 _RE_PY_STR_PREFIX = re.compile(r"[rRuUbBfF]{1,2}(?=[\"'])")
 
@@ -200,7 +203,10 @@ def highlight_lua(code: str) -> str:
             continue
 
         # Number (including leading dot like .5, but not .. or method/field access)
-        if ch.isdigit() or (ch == "." and i + 1 < n and code[i + 1].isdigit() and not (i > 0 and (code[i - 1].isalnum() or code[i - 1] == "_"))):
+        if ch.isdigit() or (
+            ch == "." and i + 1 < n and code[i + 1].isdigit()
+            and not (i > 0 and (code[i - 1].isalnum() or code[i - 1] == "_"))
+        ):
             m = _RE_LUA_NUM.match(code, i)
             if m:
                 flush_plain()
@@ -212,21 +218,22 @@ def highlight_lua(code: str) -> str:
         # Identifier / Keyword / Constant / Builtin
         if ch.isalpha() or ch == "_":
             m = _RE_IDENT.match(code, i)
-            word = m.group(0)
-            if word in _LUA_KEYWORDS:
-                flush_plain()
-                out.append(_span("keyword", word))
-            elif word in _LUA_CONSTANTS:
-                flush_plain()
-                out.append(_span("constant", word))
-            elif word in _LUA_BUILTINS and prev_sig not in (".", ":"):
-                flush_plain()
-                out.append(_span("builtin", word))
-            else:
-                plain.append(word)
-            i = m.end()
-            prev_sig = ""
-            continue
+            if m:
+                word = m.group(0)
+                if word in _LUA_KEYWORDS:
+                    flush_plain()
+                    out.append(_span("keyword", word))
+                elif word in _LUA_CONSTANTS:
+                    flush_plain()
+                    out.append(_span("constant", word))
+                elif word in _LUA_BUILTINS and prev_sig not in (".", ":"):
+                    flush_plain()
+                    out.append(_span("builtin", word))
+                else:
+                    plain.append(word)
+                i = m.end()
+                prev_sig = ""
+                continue
 
         plain.append(ch)
         if not ch.isspace():
@@ -298,7 +305,10 @@ def highlight_python(code: str) -> str:
             continue
 
         # Number
-        if ch.isdigit() or (ch == "." and i + 1 < n and code[i + 1].isdigit() and not (i > 0 and (code[i - 1].isalnum() or code[i - 1] == "_"))):
+        if ch.isdigit() or (
+            ch == "." and i + 1 < n and code[i + 1].isdigit()
+            and not (i > 0 and (code[i - 1].isalnum() or code[i - 1] == "_"))
+        ):
             m = _RE_PY_NUM.match(code, i)
             if m:
                 flush_plain()
@@ -310,21 +320,22 @@ def highlight_python(code: str) -> str:
         # Identifier / Keyword / Constant / Builtin
         if ch.isalpha() or ch == "_":
             m = _RE_IDENT.match(code, i)
-            word = m.group(0)
-            if word in _PY_KEYWORDS:
-                flush_plain()
-                out.append(_span("keyword", word))
-            elif word in _PY_CONSTANTS:
-                flush_plain()
-                out.append(_span("constant", word))
-            elif word in _PY_BUILTINS and prev_sig != ".":
-                flush_plain()
-                out.append(_span("builtin", word))
-            else:
-                plain.append(word)
-            i = m.end()
-            prev_sig = ""
-            continue
+            if m:
+                word = m.group(0)
+                if word in _PY_KEYWORDS:
+                    flush_plain()
+                    out.append(_span("keyword", word))
+                elif word in _PY_CONSTANTS:
+                    flush_plain()
+                    out.append(_span("constant", word))
+                elif word in _PY_BUILTINS and prev_sig != ".":
+                    flush_plain()
+                    out.append(_span("builtin", word))
+                else:
+                    plain.append(word)
+                i = m.end()
+                prev_sig = ""
+                continue
 
         plain.append(ch)
         if not ch.isspace():
@@ -630,7 +641,10 @@ def write_toc_header(fp_out):
 
 
 def load_template(template_path):
-    """Load api.tem and split it into (header_lines, footer_text), or None if '-'."""
+    """
+    Load api.tem and return (header_lines, footer_text, uses_windows_codepage),
+    or None if template_path is '-'.
+    """
     if not template_path or template_path == "-":
         return None
     with open(template_path, "r", encoding="utf-8-sig", newline="") as fp:
@@ -645,7 +659,8 @@ def load_template(template_path):
             break
         header_lines.append(line.rstrip("\n"))
     footer_text = "".join(lines[footer_start:])
-    return header_lines, footer_text
+    uses_windows_cp = any("windows-%s" in ln.lower() for ln in header_lines)
+    return header_lines, footer_text, uses_windows_cp
 
 
 def write_topic_header(fp_out, title: str, template_parts, codepage: str, is_markdown: bool):
@@ -657,7 +672,7 @@ def write_topic_header(fp_out, title: str, template_parts, codepage: str, is_mar
         )
         return
 
-    header_lines, _ = template_parts
+    header_lines, _, _ = template_parts
     for line in header_lines:
         if "<!--Title-->" in line:
             fp_out.write(line.replace("<!--Title-->", esc_title) + "\n")
@@ -667,8 +682,8 @@ def write_topic_header(fp_out, title: str, template_parts, codepage: str, is_mar
                 fp_out.write('<link rel="stylesheet" href="github-markdown.css">\n')
             else:
                 fp_out.write('<style type="text/css">body { font-family: arial, sans-serif; }</style>\n')
-        elif "charset=windows-%s" in line:
-            fp_out.write(line.replace("charset=windows-%s", f"charset=windows-{codepage}") + "\n")
+        elif "windows-%s" in line:
+            fp_out.write(line.replace("windows-%s", f"windows-{codepage}") + "\n")
         else:
             fp_out.write(line + "\n")
 
@@ -686,6 +701,21 @@ def _indent(fp_out, text: str, level: int):
     fp_out.write(text)
 
 
+def _ensure_markdown_css(template_path: str, out_dir: str) -> bool:
+    """
+    If github-markdown.css sits next to api.tem, copy it into out_dir.
+    Returns True if out_dir/github-markdown.css exists and should be listed in .hhp.
+    """
+    dst_css = os.path.join(out_dir, "github-markdown.css")
+    if template_path and template_path != "-":
+        src_css = os.path.join(os.path.dirname(os.path.abspath(template_path)), "github-markdown.css")
+        if os.path.isfile(src_css):
+            if not (os.path.isfile(dst_css) and os.path.samefile(src_css, dst_css)):
+                shutil.copyfile(src_css, dst_css)
+            return True
+    return os.path.isfile(dst_css)
+
+
 def generate_chm_project(
     datafile: str,
     project_name: str,
@@ -699,6 +729,14 @@ def generate_chm_project(
     base_dir = os.path.dirname(os.path.abspath(datafile))
     template_parts = load_template(template_path)
 
+    # Write topic HTML in cp{codepage} (with &#xxxx; fallback) when api.tem declares
+    # windows-%s so hhc.exe Full-Text Search works natively for Russian/Polish CHMs;
+    # otherwise write UTF-8 (for <meta charset="utf-8">).
+    uses_windows_cp = bool(template_parts and template_parts[2])
+    topic_encoding = cp_encoding if uses_windows_cp else "utf-8"
+    topic_errors = "xmlcharrefreplace" if uses_windows_cp else "strict"
+
+    has_css = _ensure_markdown_css(template_path, out_dir)
     nodes, articles = read_tsi_v4(datafile, fallback_encoding=cp_encoding)
 
     def make_filename(art_id: int) -> str:
@@ -720,7 +758,7 @@ def generate_chm_project(
         )
         rendered, is_ready, is_markdown = process_article(content, local_links)
         topic_path = os.path.join(out_dir, filename)
-        with open(topic_path, "w", encoding="utf-8", newline="\n") as fp_cur:
+        with open(topic_path, "w", encoding=topic_encoding, errors=topic_errors, newline="\n") as fp_cur:
             if is_ready:
                 fp_cur.write(rendered)
             else:
@@ -737,14 +775,20 @@ def generate_chm_project(
         write_project_header(f_proj, project_name, nodes[0].name, make_filename(nodes[0].art), language)
         for nm in project_files:
             f_proj.write(nm + "\n")
-        f_proj.write("github-markdown.css\n")
+        if has_css:
+            f_proj.write("github-markdown.css\n")
 
+    index_meta = (
+        f'<meta charset="windows-{codepage}">'
+        if uses_windows_cp
+        else '<meta charset="utf-8">'
+    )
     with (
-        open(proj_base + ".htm", "w", encoding="utf-8", newline="\n") as f_index,
+        open(proj_base + ".htm", "w", encoding=topic_encoding, errors=topic_errors, newline="\n") as f_index,
         open(proj_base + ".hhc", "w", encoding=cp_encoding, errors="xmlcharrefreplace", newline="\n") as f_toc,
     ):
         f_index.write(
-            '<HTML><HEAD><meta charset="utf-8"><TITLE>\nFile Locator\n</TITLE></HEAD>\n<BODY>\n'
+            f"<HTML><HEAD>{index_meta}<TITLE>\nFile Locator\n</TITLE></HEAD>\n<BODY>\n"
         )
         write_toc_header(f_toc)
 
@@ -780,15 +824,23 @@ def generate_chm_project(
 
 def main(argv=None):
     args = sys.argv[1:] if argv is None else list(argv)
-    # Accept either 5 args: <datafile> <lang> <templ> <codepage> <outdir>
-    # or legacy 6 args:     <datafile> <tsilib> <lang> <templ> <codepage> <outdir>
-    if len(args) == 6:
+    # Supported invocations:
+    #   4 args: <datafile> <lang> <templ> <codepage>            (outdir=".")
+    #   5 args: <datafile> <lang> <templ> <codepage> <outdir>
+    #   legacy 5/6 args with "tsi4" as arg 2 also supported.
+    if len(args) == 6 and args[1] == "tsi4":
         datafile, _tsilib, language, tem, codepage, outdir = args
+    elif len(args) == 5 and args[1] == "tsi4":
+        datafile, _tsilib, language, tem, codepage = args
+        outdir = "."
     elif len(args) == 5:
         datafile, language, tem, codepage, outdir = args
+    elif len(args) == 4:
+        datafile, language, tem, codepage = args
+        outdir = "."
     else:
         raise SystemExit(
-            "Usage: tp2hh.py <datafile.tsi> <language> <template|-> <codepage> <outdir>"
+            "Usage: tp2hh.py <datafile.tsi> <language> <template|-> <codepage> [outdir]"
         )
 
     project_name = os.path.splitext(os.path.basename(datafile))[0]
